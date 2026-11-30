@@ -1,0 +1,38 @@
+name: long-line
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+jobs:
+  print:
+    name: ${{ matrix.runner }}, ${{ matrix.size }} bytes on one line
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    cancel-timeout-minutes: 1
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-latest]
+        size: [65536, 1048576]
+    steps:
+      # The long line prints in the background, so a wedged step can't stop
+      # the steps below from reporting on it.
+      - name: Print one line of ${{ matrix.size }} bytes
+        id: print
+        background: true
+        timeout-minutes: 2
+        continue-on-error: true
+        env: { SIZE: "${{ matrix.size }}" }
+        run: |
+          date -u +%T.%N
+          head -c "${SIZE}" /dev/zero | tr '\0' a
+          echo
+          date -u +%T.%N
+      - name: Check in after 30 seconds
+        run: sleep 30; date -u +%T
+      - name: Cancel the print if it still runs
+        cancel: print
+      - name: Wait for it
+        wait-all: true
+      - name: Reached the end
+        if: always()
+        run: date -u +%T
