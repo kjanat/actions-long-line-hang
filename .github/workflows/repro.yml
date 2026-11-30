@@ -14,7 +14,8 @@ jobs:
         runner: [windows-latest, windows-11-arm]
         wer: [as shipped, disabled]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
       - name: Disable Windows Error Reporting
         if: matrix.wer == 'disabled'
         shell: pwsh
@@ -30,14 +31,40 @@ jobs:
           Get-Service WerSvc | Format-List Status, StartType
       - name: Build with clang for Microsoft's C runtime, statically
         run: clang -O2 -fms-runtime-lib=static -o crash.exe crash.c && clang --version | head -1
-      - name: Run once from bash
+      # The crashes run in the background, so a hang can't stop this job from
+      # looking at what is left running, cancelling them, and finishing.
+      # Without -e, so a crash doesn't end the script before the next run.
+      - name: Run five times from bash
+        id: once
+        background: true
         timeout-minutes: 2
         continue-on-error: true
-        run: ./crash.exe; echo "exit status $?"
-      - name: Run three times through env -i, as a test suite would
+        shell: bash --noprofile --norc {0}
+        run: for i in 1 2 3 4 5; do ./crash.exe; echo "run $i exit status $?"; done
+      - name: Run five times through env -i in a subshell, output to files, as envctl's test suite does
+        id: thrice
+        background: true
         timeout-minutes: 2
         continue-on-error: true
-        run: for i in 1 2 3; do env -i PATH=/usr/bin:/bin ./crash.exe </dev/null; echo "run $i exit status $?"; done
+        shell: bash --noprofile --norc {0}
+        run: |
+          mkdir -p work
+          for i in 1 2 3 4 5; do
+            (cd work && env -i PATH=/usr/bin:/bin ../crash.exe) </dev/null >"work/out$i" 2>"work/err$i"
+            echo "run $i exit status $? stdout: $(cat "work/out$i")"
+          done
+      - name: Processes and error reports after 45 seconds
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 45
+          Get-Process | Where-Object { $_.ProcessName -match 'crash|wer|^env$|^bash$' } | Format-Table Id, ProcessName, StartTime, CPU
+          Get-ChildItem C:\ProgramData\Microsoft\Windows\WER -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 FullName, LastWriteTime | Format-Table
+      - name: Cancel the single run if it still runs
+        cancel: once
+      - name: Cancel the three runs if they still run
+        cancel: thrice
+      - name: Wait for both
+        wait-all: true
       - name: Processes left over
         if: always()
         shell: pwsh
