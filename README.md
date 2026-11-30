@@ -11,7 +11,7 @@ one of them takes time quadratic in the line's length:
 [actions/runner#4798](https://github.com/actions/runner/issues/4798), the root
 cause of [actions/runner#1031](https://github.com/actions/runner/issues/1031).
 
-## One long line: `long-line-foreground.yml`
+## One long line: [`long-line-foreground.yml`](.github/workflows/long-line-foreground.yml)
 
 `head -c <size> /dev/zero | tr '\0' a` in a `run:` step with
 `timeout-minutes: 1`, in a job with `timeout-minutes: 6` and
@@ -32,7 +32,7 @@ In all four jobs:
 
 [Run 46441713978](https://github.com/kjanat/windows-crash-timeout/actions/runs/46441713978)
 
-## In a background step: `long-line.yml`
+## In a background step: [`long-line.yml`](.github/workflows/long-line.yml)
 
 The same line from a `background: true` step, followed by a 30-second step, a
 `cancel:` of the background step, and `wait-all:`.
@@ -47,9 +47,9 @@ background step itself stays "in progress".
 
 [Run 46441330929](https://github.com/kjanat/windows-crash-timeout/actions/runs/46441330929)
 
-## The crash: `repro.yml`
+## The crash: [`repro.yml`](.github/workflows/repro.yml)
 
-`crash.c` calls `setvbuf(stdout, NULL, _IOLBF, 0)`, which Microsoft's C runtime
+[`crash.c`](crash.c) calls `setvbuf(stdout, NULL, _IOLBF, 0)`, which Microsoft's C runtime
 rejects as an invalid parameter; its release build then ends the process at
 once. Built with clang for the static C runtime and run 5 times from Git Bash,
 both directly and through `env -i`, on `windows-latest` and `windows-11-arm`,
@@ -63,9 +63,13 @@ alone does not hang a step.
 
 ## How it came up
 
-[envctl](https://github.com/kjanat/envctl)'s Windows test suite crashed on every
-filter case through this `setvbuf` call. Its test harness prints the first lines
-of each failed case's diff, and one fixture is a single 1 MiB line, so printing
-that diff stalled the job for good, past its step limit and its cancel timeout.
-envctl now flushes each line instead of calling `setvbuf`, and cuts printed diff
-lines at 200 characters.
+[envctl](https://github.com/kjanat/envctl)'s Windows test suite crashed on every filter case through this
+`setvbuf` call in [`src/filter.c`](https://github.com/kjanat/envctl/blob/master/src/filter.c). Its test harness,
+[`tests/run.sh`](https://github.com/kjanat/envctl/blob/master/tests/run.sh), prints the first lines of each
+failed case's diff, and one fixture,
+[`tests/fixtures/expected/json-oversized.out`](https://github.com/kjanat/envctl/blob/master/tests/fixtures/expected/json-oversized.out),
+is a single 1 MiB line, so printing that diff stalled the job for good, past its
+step limit and its cancel timeout. envctl now flushes each line instead of
+calling `setvbuf` ([307da47](https://github.com/kjanat/envctl/commit/307da47)), and cuts printed diff lines at 200
+characters ([974265c](https://github.com/kjanat/envctl/commit/974265c)), both in
+[envctl#62](https://github.com/kjanat/envctl/pull/62).
