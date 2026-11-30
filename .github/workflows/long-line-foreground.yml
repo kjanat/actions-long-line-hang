@@ -1,0 +1,27 @@
+name: long-line-foreground
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+jobs:
+  print:
+    name: ${{ matrix.runner }}, ${{ matrix.size }} bytes on one line
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 6
+    cancel-timeout-minutes: 1
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-latest]
+        size: [1048575, 1048576]
+    steps:
+      - name: Print one line of ${{ matrix.size }} bytes, with a one-minute step limit
+        timeout-minutes: 1
+        continue-on-error: true
+        env: { SIZE: "${{ matrix.size }}" }
+        run: |
+          date -u +%T.%N
+          head -c "${SIZE}" /dev/zero | tr '\0' a
+          echo
+          date -u +%T.%N
+      - name: Reached the next step
+        run: date -u +%T
