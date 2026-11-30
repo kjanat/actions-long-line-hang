@@ -1,4 +1,4 @@
-# windows-crash-timeout
+# actions-long-line-hang
 
 A step that prints one long line never finishes on GitHub-hosted runners, on
 Linux and Windows alike. Its `timeout-minutes` never fires, the step stays "in
@@ -30,7 +30,7 @@ In all four jobs:
 - the step stays "in progress" in the UI after the job is cancelled;
 - no log is stored: the logs API answers `BlobNotFound`.
 
-[Run 46441713978](https://github.com/kjanat/windows-crash-timeout/actions/runs/46441713978)
+[Run 46441713978](https://github.com/kjanat/actions-long-line-hang/actions/runs/46441713978)
 
 ## In a background step: [`long-line.yml`](.github/workflows/long-line.yml)
 
@@ -45,7 +45,7 @@ The same line from a `background: true` step, followed by a 30-second step, a
 With 1 MiB, the `cancel:` lets the job finish and keep its log, but the
 background step itself stays "in progress".
 
-[Run 46441330929](https://github.com/kjanat/windows-crash-timeout/actions/runs/46441330929)
+[Run 46441330929](https://github.com/kjanat/actions-long-line-hang/actions/runs/46441330929)
 
 ## The crash: [`repro.yml`](.github/workflows/repro.yml)
 
@@ -59,7 +59,7 @@ All 40 runs ended at once with exit status 127, which is how Git Bash reports
 the crash. Nothing was left running, and no crash reports were written. A crash
 alone does not hang a step.
 
-[Run 46438681227](https://github.com/kjanat/windows-crash-timeout/actions/runs/46438681227)
+[Run 46438681227](https://github.com/kjanat/actions-long-line-hang/actions/runs/46438681227)
 
 ## How it came up
 
