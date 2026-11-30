@@ -1,0 +1,44 @@
+name: repro
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+defaults: { run: { shell: bash } }
+jobs:
+  crash:
+    name: ${{ matrix.runner }}, WER ${{ matrix.wer }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    cancel-timeout-minutes: 1
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, windows-11-arm]
+        wer: [as shipped, disabled]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disable Windows Error Reporting
+        if: matrix.wer == 'disabled'
+        shell: pwsh
+        run: |
+          Disable-WindowsErrorReporting | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          Set-ItemProperty -Path $key -Name DontShowUI -Value 1 -Type DWord
+          Set-ItemProperty -Path $key -Name Disabled -Value 1 -Type DWord
+      - name: Windows Error Reporting settings
+        shell: pwsh
+        run: |
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' | Format-List DontShowUI, Disabled
+          Get-Service WerSvc | Format-List Status, StartType
+      - name: Build with clang for Microsoft's C runtime, statically
+        run: clang -O2 -fms-runtime-lib=static -o crash.exe crash.c && clang --version | head -1
+      - name: Run once from bash
+        timeout-minutes: 2
+        continue-on-error: true
+        run: ./crash.exe; echo "exit status $?"
+      - name: Run three times through env -i, as a test suite would
+        timeout-minutes: 2
+        continue-on-error: true
+        run: for i in 1 2 3; do env -i PATH=/usr/bin:/bin ./crash.exe </dev/null; echo "run $i exit status $?"; done
+      - name: Processes left over
+        if: always()
+        shell: pwsh
+        run: Get-Process | Where-Object { $_.ProcessName -match 'crash|wer' } | Format-Table Id, ProcessName, StartTime
